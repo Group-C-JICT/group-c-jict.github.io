@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Group C · JICT</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f2547">
+<meta name="description" content="Daily Report Operational Group C — JICT">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="ikon/favicon.png">
+<link rel="apple-touch-icon" href="ikon/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Group C">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  html, body { margin: 0; height: 100%; background: #0f2547; overflow: hidden; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  #app { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #eef2f7;
+         padding-top: env(safe-area-inset-top); box-sizing: border-box; }
+  /* layar pembuka */
+  #muat { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center;
+          gap: 18px; background: linear-gradient(160deg, #0f2547, #1d4580); color: #fff; transition: opacity .35s; }
+  #muat.selesai { opacity: 0; pointer-events: none; }
+  #muat img { width: 96px; height: 96px; border-radius: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.3); }
+  #muat .teks { font-size: 14px; color: #b9c7dd; }
+  #muat .garis { width: 140px; height: 3px; background: rgba(255,255,255,.15); border-radius: 3px; overflow: hidden; }
+  #muat .garis::after { content: ""; display: block; height: 100%; width: 40%; background: #f5b800; border-radius: 3px;
+                        animation: jalan 1.1s ease-in-out infinite; }
+  @keyframes jalan { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+  /* garis tipis saat pindah halaman */
+  #pindah { position: fixed; top: 0; left: 0; height: 3px; width: 0; z-index: 6; background: #f5b800; }
+  #pindah.jalan { animation: maju 2.5s cubic-bezier(.1,.7,.3,1) forwards; }
+  @keyframes maju { to { width: 88%; } }
+  #offline { position: fixed; left: 12px; right: 12px; bottom: 16px; z-index: 7; display: none; background: #991b1b; color: #fff;
+             padding: 10px 14px; border-radius: 12px; font-size: 13px; text-align: center; }
+</style>
+</head>
+<body>
+<div id="muat">
+  <img src="ikon/ikon-192.png" alt="">
+  <div class="garis"></div>
+  <div class="teks">Membuka Group C…</div>
+</div>
+<div id="pindah"></div>
+<div id="offline">Tidak ada koneksi internet. Halaman akan dimuat ulang saat online.</div>
+<iframe id="app" title="Group C" allow="clipboard-write; geolocation; fullscreen"></iframe>
+
+<script>
+// Alamat web app Group C (Apps Script). Ganti di sini kalau deployment berubah.
+const EXEC = "https://script.google.com/macros/s/AKfycbwCQUXwhp3-wrhgYG8Ot6uWVPQULrR70dsMNNE6aG4rHeZaZ0Qgr497QWFT8Q1Sda1J/exec";
+
+const app = document.getElementById("app");
+const muat = document.getElementById("muat");
+const pindah = document.getElementById("pindah");
+
+// #kapal  →  ?halaman=kapal      #jalur&tgl=..&shift=..  →  ?halaman=jalur&tgl=..&shift=..
+function kueriDariHash() {
+  const h = decodeURIComponent(location.hash.replace(/^#/, ""));
+  if (!h) return "";
+  return h.indexOf("=") >= 0 && h.indexOf("halaman=") === 0 ? h : "halaman=" + h;
+}
+function hashDariKueri(q) {
+  const p = new URLSearchParams(q);
+  p.delete("shift_app"); p.delete("shell");
+  const hal = p.get("halaman") || "";
+  p.delete("halaman");
+  const sisa = p.toString();
+  return hal ? hal + (sisa ? "&" + sisa : "") : (sisa ? "halaman=&" + sisa : "");
+}
+function buka(q) {
+  const p = new URLSearchParams(q || "");
+  p.delete("shell");
+  p.set("shell", "1");
+  pindah.classList.remove("jalan"); void pindah.offsetWidth; pindah.classList.add("jalan");
+  const url = EXEC + "?" + p.toString();
+  // replace(): pindah halaman di dalam bingkai tidak menambah riwayat ganda,
+  // jadi tombol Kembali di HP cukup sekali per halaman (riwayat diatur lewat #hash)
+  try { app.contentWindow.location.replace(url); } catch (e) { app.src = url; }
+}
+
+app.addEventListener("load", function () {
+  muat.classList.add("selesai");
+  pindah.classList.remove("jalan"); pindah.style.width = "0";
+});
+
+// pesan dari halaman web app (menu bawah, link antarhalaman)
+window.addEventListener("message", function (ev) {
+  const d = ev.data;
+  if (!d || typeof d !== "object") return;
+  if (d.gc === "buka") {
+    const h = hashDariKueri(d.q || "");
+    if (("#" + h) === location.hash || (!h && !location.hash)) buka(d.q);
+    else location.hash = h;                     // hashchange → buka(); tombol Kembali HP ikut bekerja
+  } else if (d.gc === "judul" && d.judul) {
+    document.title = d.judul;
+  }
+});
+window.addEventListener("hashchange", function () { buka(kueriDariHash()); });
+
+window.addEventListener("offline", function () { document.getElementById("offline").style.display = "block"; });
+window.addEventListener("online", function () { document.getElementById("offline").style.display = "none"; buka(kueriDariHash()); });
+
+buka(kueriDariHash());
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+}
+</script>
+</body>
+</html>
