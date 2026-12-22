@@ -52,6 +52,9 @@
 const EXEC = "https://script.google.com/macros/s/AKfycbwCQUXwhp3-wrhgYG8Ot6uWVPQULrR70dsMNNE6aG4rHeZaZ0Qgr497QWFT8Q1Sda1J/exec";
 
 const app = document.getElementById("app");
+// sesi login (dibuat di halaman Masuk web app, disimpan di perangkat ini sampai Keluar)
+let SESI = "";
+try { SESI = localStorage.getItem("gc_sesi") || ""; } catch (e) {}
 const muat = document.getElementById("muat");
 const pindah = document.getElementById("pindah");
 
@@ -63,7 +66,7 @@ function kueriDariHash() {
 }
 function hashDariKueri(q) {
   const p = new URLSearchParams(q);
-  p.delete("shift_app"); p.delete("shell");
+  p.delete("shift_app"); p.delete("shell"); p.delete("sesi");
   const hal = p.get("halaman") || "";
   p.delete("halaman");
   const sisa = p.toString();
@@ -71,8 +74,9 @@ function hashDariKueri(q) {
 }
 function buka(q) {
   const p = new URLSearchParams(q || "");
-  p.delete("shell");
+  p.delete("shell"); p.delete("sesi");
   p.set("shell", "1");
+  if (SESI) p.set("sesi", SESI);
   pindah.classList.remove("jalan"); void pindah.offsetWidth; pindah.classList.add("jalan");
   const url = EXEC + "?" + p.toString();
   // replace(): pindah halaman di dalam bingkai tidak menambah riwayat ganda,
@@ -93,6 +97,14 @@ window.addEventListener("message", function (ev) {
     const h = hashDariKueri(d.q || "");
     if (("#" + h) === location.hash || (!h && !location.hash)) buka(d.q);
     else location.hash = h;                     // hashchange → buka(); tombol Kembali HP ikut bekerja
+  } else if (d.gc === "sesi") {             // baru login
+    SESI = String(d.sesi || "");
+    try { SESI ? localStorage.setItem("gc_sesi", SESI) : localStorage.removeItem("gc_sesi"); } catch (e) {}
+    buka(kueriDariHash());
+  } else if (d.gc === "keluar") {           // logout / sesi habis → halaman Masuk
+    SESI = "";
+    try { localStorage.removeItem("gc_sesi"); } catch (e) {}
+    buka(kueriDariHash());
   } else if (d.gc === "judul" && d.judul) {
     document.title = d.judul;
   }

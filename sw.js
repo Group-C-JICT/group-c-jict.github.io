@@ -1,6 +1,6 @@
 // Service worker sederhana: menyimpan "kulit" aplikasi (bukan data) supaya bisa dipasang
 // dan tetap terbuka cepat. Data selalu diambil langsung dari web app Group C.
-const VERSI = "gc-v1";
+const VERSI = "gc-v2";
 const KULIT = ["./", "./index.html", "./manifest.webmanifest", "./ikon/ikon-192.png", "./ikon/ikon-512.png", "./ikon/favicon.png"];
 
 self.addEventListener("install", e => {
